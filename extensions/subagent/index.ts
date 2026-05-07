@@ -602,8 +602,8 @@ export default function (pi: ExtensionAPI) {
 
       // Resolve intercom bridge for forwarding permissions/interviews to root session
       const bridge = resolveIntercomBridge({
-        sessionName: pi.getSessionName(),
-        sessionId: ctx.sessionManager.getSessionId(),
+        sessionName: pi.getSessionName?.(),
+        sessionId: ctx.sessionManager?.getSessionId?.() ?? "unknown",
         cwd: ctx.cwd,
       });
       const runId = randomUUID().slice(0, 8);

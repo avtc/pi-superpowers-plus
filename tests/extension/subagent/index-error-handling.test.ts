@@ -61,6 +61,7 @@ function registerTool() {
     on: vi.fn() as unknown as Handler,
     registerCommand: vi.fn(),
     appendEntry: vi.fn(),
+    getSessionName: vi.fn(() => "test-session"),
   } as any);
   return tool;
 }

@@ -304,7 +304,7 @@ export function applyIntercomBridgeToAgent(agent: AgentConfig, bridge: IntercomB
 	const bridgeTools = ["intercom", "contact_supervisor"];
 	const tools = agent.tools
 		? [...agent.tools, ...bridgeTools.filter((t) => !agent.tools!.includes(t))]
-		: agent.tools;
+		: [...bridgeTools];
 
 	const instruction = bridge.instruction;
 	const trimmedPrompt = agent.systemPrompt?.trim() || "";
