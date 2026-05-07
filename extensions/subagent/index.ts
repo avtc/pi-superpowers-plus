@@ -13,6 +13,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -26,6 +27,7 @@ import { log } from "../logging.js";
 import { type AgentConfig, type AgentScope, discoverAgents } from "./agents.js";
 import { getSubagentConcurrency, Semaphore } from "./concurrency.js";
 import { buildSubagentEnv } from "./env.js";
+import { applyIntercomBridgeToAgent, buildIntercomBridgeEnv, resolveIntercomBridge, type IntercomBridgeState } from "./intercom-bridge.js";
 import { ProcessTracker } from "./lifecycle.js";
 import { getSubagentTimeoutMs } from "./timeout.js";
 
@@ -270,10 +272,12 @@ async function runSingleAgent(
   makeDetails: (results: SingleResult[]) => SubagentDetails,
   processTracker: ProcessTracker,
   semaphore: Semaphore,
+  bridge: IntercomBridgeState,
+  runId: string,
 ): Promise<SingleResult> {
-  const agent = agents.find((a) => a.name === agentName);
+  const resolvedAgent = agents.find((a) => a.name === agentName);
 
-  if (!agent) {
+  if (!resolvedAgent) {
     const available = agents.map((a) => `"${a.name}"`).join(", ") || "none";
     return {
       agent: agentName,
@@ -286,6 +290,9 @@ async function runSingleAgent(
       step,
     };
   }
+
+  // Apply intercom bridge: inject contact_supervisor/intercom tools + bridge instructions
+  const agent = applyIntercomBridgeToAgent(resolvedAgent, bridge);
 
   const args: string[] = ["--mode", "json", "-p", "--no-session"];
   if (agent.model) args.push("--model", agent.model);
@@ -366,7 +373,10 @@ async function runSingleAgent(
         cwd: resolvedCwd,
         shell: false,
         stdio: ["ignore", "pipe", "pipe"],
-        env: buildSubagentEnv(tddViolationsPath ? { PI_TDD_GUARD_VIOLATIONS_FILE: tddViolationsPath } : undefined),
+        env: buildSubagentEnv({
+          ...(tddViolationsPath ? { PI_TDD_GUARD_VIOLATIONS_FILE: tddViolationsPath } : undefined),
+          ...buildIntercomBridgeEnv(bridge, runId, agent.name, step ?? 0),
+        }),
       });
       processTracker.add(proc);
       let buffer = "";
@@ -590,6 +600,14 @@ export default function (pi: ExtensionAPI) {
       const agents = discovery.agents;
       const confirmProjectAgents = params.confirmProjectAgents ?? true;
 
+      // Resolve intercom bridge for forwarding permissions/interviews to root session
+      const bridge = resolveIntercomBridge({
+        sessionName: pi.getSessionName(),
+        sessionId: ctx.sessionManager.getSessionId(),
+        cwd: ctx.cwd,
+      });
+      const runId = randomUUID().slice(0, 8);
+
       const hasChain = (params.chain?.length ?? 0) > 0;
       const hasTasks = (params.tasks?.length ?? 0) > 0;
       const hasSingle = Boolean(params.agent && params.task);
@@ -677,6 +695,8 @@ export default function (pi: ExtensionAPI) {
             makeDetails("chain"),
             processTracker,
             semaphore,
+            bridge,
+            runId,
           );
           results.push(result);
 
@@ -755,6 +775,8 @@ export default function (pi: ExtensionAPI) {
             makeDetails("parallel"),
             processTracker,
             semaphore,
+            bridge,
+            runId,
           );
           allResults[index] = result;
           emitParallelUpdate();
@@ -791,6 +813,8 @@ export default function (pi: ExtensionAPI) {
           makeDetails("single"),
           processTracker,
           semaphore,
+          bridge,
+          runId,
         );
         const summary = collectSummary(result.messages);
         const stableDetails = {
