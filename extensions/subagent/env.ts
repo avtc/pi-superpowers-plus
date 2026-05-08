@@ -40,8 +40,13 @@ export function buildSubagentEnv(extra?: Record<string, string>): Record<string,
   }
 
   if (extra) {
+    console.error(`[subagent-env:DEBUG] buildSubagentEnv: merging extra keys: ${Object.keys(extra).join(", ")}`);
+    console.error(`[subagent-env:DEBUG] buildSubagentEnv: extra.PI_SUBAGENT_ORCHESTRATOR_TARGET=${extra.PI_SUBAGENT_ORCHESTRATOR_TARGET ?? "(not set)"}`);
     Object.assign(filtered, extra);
   }
+
+  // Verify the final env has the key
+  console.error(`[subagent-env:DEBUG] buildSubagentEnv: final PI_SUBAGENT_ORCHESTRATOR_TARGET=${filtered.PI_SUBAGENT_ORCHESTRATOR_TARGET ?? "(not set)"}`);
 
   return filtered;
 }

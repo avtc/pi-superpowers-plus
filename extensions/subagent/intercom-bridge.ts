@@ -253,8 +253,13 @@ export function resolveIntercomBridge(input: {
 
 	const extensionDir = resolveIntercomPackageDir(input.cwd);
 
+	console.error(`[intercom-bridge:DEBUG] resolveIntercomBridge: sessionName=${input.sessionName}, sessionId=${input.sessionId?.slice(0, 8)}, cwd=${input.cwd}`);
+	console.error(`[intercom-bridge:DEBUG] resolveIntercomBridge: inheritedTarget=${inheritedTarget ?? "(none)"}, localTarget=${localTarget}, orchestratorTarget=${orchestratorTarget}`);
+	console.error(`[intercom-bridge:DEBUG] resolveIntercomBridge: extensionDir=${extensionDir ?? "(null)"}`);
+
 	if (!extensionDir) {
 		log.info(`Intercom bridge inactive: pi-intercom package not found in settings.json packages`);
+		console.error(`[intercom-bridge:DEBUG] resolveIntercomBridge: BRIDGE INACTIVE — returning active=false`);
 		return {
 			active: false,
 			orchestratorTarget,
@@ -263,6 +268,7 @@ export function resolveIntercomBridge(input: {
 	}
 
 	log.info(`Intercom bridge active: orchestratorTarget=${orchestratorTarget}${inheritedTarget ? " (inherited)" : " (local)"} extensionDir=${extensionDir}`);
+	console.error(`[intercom-bridge:DEBUG] resolveIntercomBridge: BRIDGE ACTIVE`);
 	return {
 		active: true,
 		orchestratorTarget,
@@ -333,7 +339,11 @@ export function buildIntercomBridgeEnv(
 	agentName: string,
 	index: number,
 ): Record<string, string> {
-	if (!bridge.active) return {};
+	console.error(`[intercom-bridge:DEBUG] buildIntercomBridgeEnv: bridge.active=${bridge.active}, orchestratorTarget=${bridge.orchestratorTarget ?? "(none)"}, runId=${runId}, agent=${agentName}, index=${index}`);
+	if (!bridge.active) {
+		console.error(`[intercom-bridge:DEBUG] buildIntercomBridgeEnv: SKIPPING — bridge inactive, returning empty env`);
+		return {};
+	}
 
 	const childSessionName = resolveSubagentIntercomTarget(runId, agentName, index);
 	const env: Record<string, string> = {
@@ -344,6 +354,8 @@ export function buildIntercomBridgeEnv(
 		[SUBAGENT_CHILD_INDEX_ENV]: String(index),
 		[SUBAGENT_INTERCOM_SESSION_NAME_ENV]: childSessionName,
 	};
+	console.error(`[intercom-bridge:DEBUG] buildIntercomBridgeEnv: env keys set: ${Object.keys(env).join(", ")}`);
+	console.error(`[intercom-bridge:DEBUG] buildIntercomBridgeEnv: ${ORCHESTRATOR_TARGET_ENV}=${env[ORCHESTRATOR_TARGET_ENV]}`);
 
 	// Propagate nesting depth if the current process is itself a subagent.
 	// This lets extensions detect they're in a deeply nested context.

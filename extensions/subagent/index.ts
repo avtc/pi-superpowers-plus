@@ -385,9 +385,12 @@ async function runSingleAgent(
     let wasAborted = false;
 
     const exitCode = await new Promise<number>((resolve) => {
+      const intercomBridgeEnv = buildIntercomBridgeEnv(bridge, runId, agent.name, step ?? 0);
+      console.error(`[subagent:DEBUG] spawn: intercomBridgeEnv keys: ${Object.keys(intercomBridgeEnv).join(", ") || "(empty)"}`);
+      console.error(`[subagent:DEBUG] spawn: bridge.active=${bridge.active}, bridge.orchestratorTarget=${bridge.orchestratorTarget ?? "(none)"}`);
       const subagentEnv = buildSubagentEnv({
         ...(tddViolationsPath ? { PI_TDD_GUARD_VIOLATIONS_FILE: tddViolationsPath } : undefined),
-        ...buildIntercomBridgeEnv(bridge, runId, agent.name, step ?? 0),
+        ...intercomBridgeEnv,
       });
       const invocation = getPiInvocation(args);
       const proc = spawn(invocation.command, invocation.args, {
