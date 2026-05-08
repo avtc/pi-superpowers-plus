@@ -27,7 +27,7 @@ import { log } from "../logging.js";
 import { type AgentConfig, type AgentScope, discoverAgents } from "./agents.js";
 import { getSubagentConcurrency, Semaphore } from "./concurrency.js";
 import { buildSubagentEnv } from "./env.js";
-import { applyIntercomBridgeToAgent, buildIntercomBridgeEnv, resolveIntercomBridge, type IntercomBridgeState } from "./intercom-bridge.js";
+import { buildIntercomBridgeEnv, resolveIntercomBridge, type IntercomBridgeState } from "./intercom-bridge.js";
 import { ProcessTracker } from "./lifecycle.js";
 import { getSubagentTimeoutMs } from "./timeout.js";
 
@@ -307,8 +307,8 @@ async function runSingleAgent(
     };
   }
 
-  // Apply intercom bridge: inject contact_supervisor/intercom tools + bridge instructions
-  const agent = applyIntercomBridgeToAgent(resolvedAgent, bridge);
+  // Apply intercom bridge env vars for forwarding permissions/interviews to root session
+  const agent = resolvedAgent;
 
   const args: string[] = ["--mode", "json", "-p", "--no-session"];
   if (agent.model) args.push("--model", agent.model);
@@ -386,8 +386,6 @@ async function runSingleAgent(
 
     const exitCode = await new Promise<number>((resolve) => {
       const intercomBridgeEnv = buildIntercomBridgeEnv(bridge, runId, agent.name, step ?? 0);
-      console.error(`[subagent:DEBUG] spawn: intercomBridgeEnv keys: ${Object.keys(intercomBridgeEnv).join(", ") || "(empty)"}`);
-      console.error(`[subagent:DEBUG] spawn: bridge.active=${bridge.active}, bridge.orchestratorTarget=${bridge.orchestratorTarget ?? "(none)"}`);
       const subagentEnv = buildSubagentEnv({
         ...(tddViolationsPath ? { PI_TDD_GUARD_VIOLATIONS_FILE: tddViolationsPath } : undefined),
         ...intercomBridgeEnv,
