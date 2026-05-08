@@ -258,6 +258,22 @@ function writePromptToTempFile(tmpDir: string, agentName: string, prompt: string
   return { filePath };
 }
 
+function getPiInvocation(args: string[]): { command: string; args: string[] } {
+  const currentScript = process.argv[1];
+  const isBunVirtualScript = currentScript?.startsWith("/$bunfs/root/");
+  if (currentScript && !isBunVirtualScript && fs.existsSync(currentScript)) {
+    return { command: process.execPath, args: [currentScript, ...args] };
+  }
+
+  const execName = path.basename(process.execPath).toLowerCase();
+  const isGenericRuntime = /^(node|bun)(\.exe)?$/.test(execName);
+  if (!isGenericRuntime) {
+    return { command: process.execPath, args };
+  }
+
+  return { command: "pi", args };
+}
+
 type OnUpdateCallback = (partial: AgentToolResult<SubagentDetails>) => void;
 
 async function runSingleAgent(
@@ -369,14 +385,16 @@ async function runSingleAgent(
     let wasAborted = false;
 
     const exitCode = await new Promise<number>((resolve) => {
-      const proc = spawn("pi", args, {
+      const subagentEnv = buildSubagentEnv({
+        ...(tddViolationsPath ? { PI_TDD_GUARD_VIOLATIONS_FILE: tddViolationsPath } : undefined),
+        ...buildIntercomBridgeEnv(bridge, runId, agent.name, step ?? 0),
+      });
+      const invocation = getPiInvocation(args);
+      const proc = spawn(invocation.command, invocation.args, {
         cwd: resolvedCwd,
         shell: false,
         stdio: ["ignore", "pipe", "pipe"],
-        env: buildSubagentEnv({
-          ...(tddViolationsPath ? { PI_TDD_GUARD_VIOLATIONS_FILE: tddViolationsPath } : undefined),
-          ...buildIntercomBridgeEnv(bridge, runId, agent.name, step ?? 0),
-        }),
+        env: subagentEnv,
       });
       processTracker.add(proc);
       let buffer = "";
