@@ -303,7 +303,11 @@ function extensionSandboxAllowsIntercom(extensions: string[] | undefined): boole
  * Inject intercom bridge tools and instructions into an agent config.
  * Returns a new config — does not mutate the input.
  */
+/** TEMP: disable injecting intercom/contact_supervisor tools + bridge instructions for testing. */
+const ENABLE_BRIDGE_TOOLS_AND_INSTRUCTIONS = false;
+
 export function applyIntercomBridgeToAgent(agent: AgentConfig, bridge: IntercomBridgeState): AgentConfig {
+	if (!ENABLE_BRIDGE_TOOLS_AND_INSTRUCTIONS) return agent;
 	if (!bridge.active || !bridge.orchestratorTarget) return agent;
 	if (!extensionSandboxAllowsIntercom(agent.extensions)) return agent;
 
